@@ -30,8 +30,9 @@ jobs:
       - name: Build frontend before Tauri
         run: npm run client:tauri-before-build
 
-      - name: Build Tauri app (skip broken relative beforeBuildCommand)
-        run: npm run tauri build -- --no-before-build
+      - name: Build Tauri app (override beforeBuildCommand)
+        shell: pwsh
+        run: npm run tauri build -- -c '{"build":{"beforeBuildCommand":""}}'
 
       - name: Upload installer artifacts
         uses: actions/upload-artifact@v4
