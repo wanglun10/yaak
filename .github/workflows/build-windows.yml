@@ -1,45 +1,81 @@
-name: Build Yaak Windows
+name: Build Yaak Windows (Fork)
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag to stamp (e.g. v2026.9.1)"
+        type: string
+        required: true
+        default: "v2026.9.1"
 
 jobs:
-  build-windows:
+  build-windows-x64:
     runs-on: windows-latest
+    timeout-minutes: 240
+    env:
+      YAAK_TARGET_ARCH: "x64"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
         with:
-          node-version: lts/*
-          cache: npm
+          node-version: "24"
+          cache: true
 
-      - name: Setup Rust
+      - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
 
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri -> target
+          shared-key: ci-windows-x64
+          cache-on-failure: true
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install Protoc
+        uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build frontend before Tauri
-        run: npm run client:tauri-before-build
+      - name: Install JS deps (vp)
+        run: vp install
 
-      - name: Build Tauri app (override beforeBuildCommand)
+      - name: Bootstrap workspace
+        run: npm run bootstrap
+
+      - name: Set version
+        run: npm run replace-version
+        env:
+          YAAK_VERSION: ${{ inputs.version }}
+
+      - name: Build Tauri Windows bundles
         shell: pwsh
-        run: npm run tauri build -- -c '{"build":{"beforeBuildCommand":""}}'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Push-Location crates-tauri/yaak-app-client
+          try {
+            node ../../node_modules/@tauri-apps/cli/tauri.js build --config ./tauri.release.conf.json --bundles nsis,msi
+          } finally {
+            Pop-Location
+          }
+
+      - name: Collect Windows bundles
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = Join-Path $env:RUNNER_TEMP "yaak-windows-out"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Get-ChildItem -Recurse -Path target -Include "*.exe","*.msi" -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match 'bundle[\\/](nsis|msi)[\\/]' } |
+            Copy-Item -Destination $out -Force
+          Get-ChildItem -Path $out
 
       - name: Upload installer artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: yaak-windows-artifacts
-          if-no-files-found: warn
-          path: |
-            **/target/release/bundle/nsis/*.exe
-            **/target/release/bundle/msi/*.msi
-            **/target/release/*.exe
+          name: yaak-windows-x64-installer
+          path: ${{ runner.temp }}/yaak-windows-out/
+          retention-days: 7
+          if-no-files-found: error
