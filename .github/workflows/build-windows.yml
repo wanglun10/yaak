@@ -59,11 +59,18 @@ jobs:
             @'
           const fs = require('fs');
           const cfg = JSON.parse(fs.readFileSync('./tauri.release.conf.json', 'utf8'));
-          if (cfg.bundle && cfg.bundle.windows) {
-            delete cfg.bundle.windows.signCommand;
-            delete cfg.bundle.windows.certificateThumbprint;
-            delete cfg.bundle.windows.digestAlgorithm;
-            delete cfg.bundle.windows.timestampUrl;
+          if (cfg.bundle) {
+            cfg.bundle.createUpdaterArtifacts = false;
+            if (cfg.bundle.windows) {
+              delete cfg.bundle.windows.signCommand;
+              delete cfg.bundle.windows.certificateThumbprint;
+              delete cfg.bundle.windows.digestAlgorithm;
+              delete cfg.bundle.windows.timestampUrl;
+            }
+          }
+          if (cfg.plugins && cfg.plugins.updater) {
+            delete cfg.plugins.updater.pubkey;
+            cfg.plugins.updater.endpoints = [];
           }
           fs.writeFileSync('./tauri.ci.conf.json', JSON.stringify(cfg, null, 2));
           '@ | Set-Content -Path ./strip-sign.cjs -Encoding utf8
@@ -74,7 +81,6 @@ jobs:
             Remove-Item ./strip-sign.cjs, ./tauri.ci.conf.json -ErrorAction SilentlyContinue
             Pop-Location
           }
-
       - name: Collect Windows bundles
         shell: pwsh
         run: |
