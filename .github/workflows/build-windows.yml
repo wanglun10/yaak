@@ -69,7 +69,7 @@ jobs:
             }
           }
           if (cfg.plugins && cfg.plugins.updater) {
-            delete cfg.plugins.updater.pubkey;
+            // 保留 pubkey 字段以满足反序列化，只清空 endpoints 避免连官方更新源
             cfg.plugins.updater.endpoints = [];
           }
           fs.writeFileSync('./tauri.ci.conf.json', JSON.stringify(cfg, null, 2));
