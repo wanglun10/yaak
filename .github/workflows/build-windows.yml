@@ -52,7 +52,17 @@ jobs:
 
       - name: Build Tauri Windows bundles
         shell: pwsh
-        run: $ErrorActionPreference = 'Stop' Push-Location crates-tauri/yaak-app-client try { node ../../node_modules/@tauri-apps/cli/tauri.js build ` --config ./tauri.release.conf.json ` --bundles nsis,msi ` --config '{"bundle":{"windows":{"signCommand":""}}}' } finally { Pop-Location }
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Push-Location crates-tauri/yaak-app-client
+          try {
+            node ../../node_modules/@tauri-apps/cli/tauri.js build `
+              --config ./tauri.release.conf.json `
+              --bundles nsis,msi `
+              --config '{"bundle":{"windows":{"signCommand":""}}}'
+          } finally {
+            Pop-Location
+          }
 
       - name: Collect Windows bundles
         shell: pwsh
